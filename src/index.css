@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-navy-950: #060B17;
+  --color-navy-900: #0B1325;
+  --color-navy-850: #0F1930;
+  --color-navy-800: #14223F;
+  --color-navy-700: #1D3054;
+  --color-electric-500: #2F7BFF;
+  --color-electric-600: #1D64E8;
+  --color-electric-700: #164EC0;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    color-scheme: dark;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  body {
+    background-color: #060B17;
+    color: #E8EEF8;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    overflow-x: clip;
+  }
+
+  /* Custom subtle scrollbars for dark navy surfaces */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0B1325;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1D3054;
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #2C4678;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.surface-panel {
+  background: linear-gradient(180deg, rgba(16, 26, 48, 0.92) 0%, rgba(11, 19, 37, 0.96) 100%);
+  border: 1px solid rgba(148, 174, 224, 0.12);
+}
+
+.surface-elevated {
+  background: #0F1A33;
+  border: 1px solid rgba(148, 174, 224, 0.16);
+}
+
+.electric-gradient {
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
+}

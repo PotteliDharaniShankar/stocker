@@ -1,0 +1,68 @@
+{
+  "tables": [
+    {
+      "TableName": "stocker_users",
+      "KeySchema": [{ "AttributeName": "user_id", "KeyType": "HASH" }],
+      "AttributeDefinitions": [
+        { "AttributeName": "user_id", "AttributeType": "S" },
+        { "AttributeName": "email", "AttributeType": "S" }
+      ],
+      "GlobalSecondaryIndexes": [
+        {
+          "IndexName": "email-index",
+          "KeySchema": [{ "AttributeName": "email", "KeyType": "HASH" }],
+          "Projection": { "ProjectionType": "ALL" }
+        }
+      ],
+      "BillingMode": "PAY_PER_REQUEST"
+    },
+    {
+      "TableName": "stocker_wallets",
+      "KeySchema": [{ "AttributeName": "user_id", "KeyType": "HASH" }],
+      "AttributeDefinitions": [{ "AttributeName": "user_id", "AttributeType": "S" }],
+      "BillingMode": "PAY_PER_REQUEST"
+    },
+    {
+      "TableName": "stocker_stocks",
+      "KeySchema": [{ "AttributeName": "symbol", "KeyType": "HASH" }],
+      "AttributeDefinitions": [{ "AttributeName": "symbol", "AttributeType": "S" }],
+      "BillingMode": "PAY_PER_REQUEST"
+    },
+    {
+      "TableName": "stocker_holdings",
+      "KeySchema": [
+        { "AttributeName": "user_id", "KeyType": "HASH" },
+        { "AttributeName": "symbol", "KeyType": "RANGE" }
+      ],
+      "AttributeDefinitions": [
+        { "AttributeName": "user_id", "AttributeType": "S" },
+        { "AttributeName": "symbol", "AttributeType": "S" }
+      ],
+      "BillingMode": "PAY_PER_REQUEST"
+    },
+    {
+      "TableName": "stocker_transactions",
+      "KeySchema": [
+        { "AttributeName": "user_id", "KeyType": "HASH" },
+        { "AttributeName": "created_at_tx_id", "KeyType": "RANGE" }
+      ],
+      "AttributeDefinitions": [
+        { "AttributeName": "user_id", "AttributeType": "S" },
+        { "AttributeName": "created_at_tx_id", "AttributeType": "S" }
+      ],
+      "BillingMode": "PAY_PER_REQUEST"
+    },
+    {
+      "TableName": "stocker_watchlists",
+      "KeySchema": [
+        { "AttributeName": "user_id", "KeyType": "HASH" },
+        { "AttributeName": "symbol", "KeyType": "RANGE" }
+      ],
+      "AttributeDefinitions": [
+        { "AttributeName": "user_id", "AttributeType": "S" },
+        { "AttributeName": "symbol", "AttributeType": "S" }
+      ],
+      "BillingMode": "PAY_PER_REQUEST"
+    }
+  ]
+}

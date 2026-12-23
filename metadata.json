@@ -1,0 +1,6 @@
+{
+  "name": "STOCKER",
+  "description": "Cloud-based educational stock trading simulation platform with virtual ₹1,00,000 portfolio management, interactive market charts, and AWS Flask deployment architecture.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

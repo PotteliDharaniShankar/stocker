@@ -1,0 +1,14 @@
+node_modules/
+.git/
+.aistudio/
+.env
+.env.*
+!.env.example
+data/
+flask-aws/
+scripts/
+src/
+*.test.ts
+*.log
+.DS_Store
+coverage/

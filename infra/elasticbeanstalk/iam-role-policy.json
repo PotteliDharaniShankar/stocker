@@ -1,0 +1,42 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "StockerDynamoDBTables",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:Query",
+        "dynamodb:Scan",
+        "dynamodb:TransactWriteItems"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:ap-south-1:${AWS_ACCOUNT_ID}:table/stocker_users",
+        "arn:aws:dynamodb:ap-south-1:${AWS_ACCOUNT_ID}:table/stocker_users/index/email-index",
+        "arn:aws:dynamodb:ap-south-1:${AWS_ACCOUNT_ID}:table/stocker_email_index",
+        "arn:aws:dynamodb:ap-south-1:${AWS_ACCOUNT_ID}:table/stocker_wallets",
+        "arn:aws:dynamodb:ap-south-1:${AWS_ACCOUNT_ID}:table/stocker_stocks",
+        "arn:aws:dynamodb:ap-south-1:${AWS_ACCOUNT_ID}:table/stocker_holdings",
+        "arn:aws:dynamodb:ap-south-1:${AWS_ACCOUNT_ID}:table/stocker_transactions",
+        "arn:aws:dynamodb:ap-south-1:${AWS_ACCOUNT_ID}:table/stocker_watchlists",
+        "arn:aws:dynamodb:ap-south-1:${AWS_ACCOUNT_ID}:table/stocker_sessions",
+        "arn:aws:dynamodb:ap-south-1:${AWS_ACCOUNT_ID}:table/stocker_idempotency",
+        "arn:aws:dynamodb:ap-south-1:${AWS_ACCOUNT_ID}:table/stocker_tickets",
+        "arn:aws:dynamodb:ap-south-1:${AWS_ACCOUNT_ID}:table/stocker_config"
+      ]
+    },
+    {
+      "Sid": "StockerEBCloudWatchLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:aws:logs:ap-south-1:${AWS_ACCOUNT_ID}:log-group:/aws/elasticbeanstalk/*"
+    }
+  ]
+}
