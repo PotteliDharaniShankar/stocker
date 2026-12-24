@@ -1,93 +1,200 @@
-import { ApiError, firebaseStore } from './firebaseStore';
+import type {
+  AdminOverview,
+  EnrichedHolding,
+  FeedbackTicket,
+  MarketMeta,
+  PortfolioSummary,
+  StockInfo,
+  TransactionRecord,
+  UserProfile,
+  WalletRecord,
+  WatchlistItem,
+} from './types';
 
-export { ApiError };
+// Session Bearer token held strictly in JS memory (never localStorage/sessionStorage).
+// Server also sets HttpOnly; Secure; SameSite=None; Partitioned cookie for reload persistence.
+let inMemoryToken: string | null = null;
 
-// Retained as a compatibility no-op: Firebase Auth manages ID tokens internally.
-export function setAuthToken(_token: string | null): void {}
+export function setAuthToken(token: string | null): void {
+  inMemoryToken = token;
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set('X-Requested-With', 'STOCKER');
+  if (init.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (inMemoryToken) {
+    headers.set('Authorization', `Bearer ${inMemoryToken}`);
+  }
+
+  const res = await fetch(path, {
+    ...init,
+    headers,
+    credentials: 'include',
+  });
+
+  const text = await res.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
+
+  if (!res.ok) {
+    const message =
+      data && typeof data === 'object' && 'error' in data && typeof (data as { error: unknown }).error === 'string'
+        ? (data as { error: string }).error
+        : `Request failed (${res.status})`;
+    throw new ApiError(res.status, message);
+  }
+
+  return data as T;
+}
 
 export const api = {
   authMe() {
-    return firebaseStore.authMe();
+    return request<{
+      user: UserProfile | null;
+      wallet: WalletRecord | null;
+      summary?: PortfolioSummary;
+      adminSetupAvailable: boolean;
+    }>('/api/auth/me');
   },
 
   register(payload: { fullName: string; email: string; password: string }) {
-    return firebaseStore.register(payload);
+    return request<{ user: UserProfile; wallet: WalletRecord; token: string }>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 
   login(payload: { email: string; password: string }) {
-    return firebaseStore.login(payload);
+    return request<{ user: UserProfile; wallet: WalletRecord; token: string }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 
-  loginWithGoogle() {
-    return firebaseStore.loginWithGoogle();
-  },
-
-  resetPassword(email: string) {
-    return firebaseStore.resetPassword(email);
-  },
-
-  claimFirstAdmin(_payload: { fullName: string; email: string; password: string }) {
-    return firebaseStore.claimFirstAdmin();
+  claimFirstAdmin(payload: { fullName: string; email: string; password: string }) {
+    return request<{ user: UserProfile; wallet: WalletRecord; token: string }>('/api/admin/claim', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 
   logout() {
-    return firebaseStore.logout();
+    return request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' });
   },
 
   getStocks(q?: string, sector?: string) {
-    return firebaseStore.getStocks(q, sector);
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (sector && sector !== 'All') params.set('sector', sector);
+    const qs = params.toString();
+    return request<{ stocks: StockInfo[]; sectors: string[]; meta: MarketMeta }>(
+      `/api/stocks${qs ? `?${qs}` : ''}`
+    );
   },
 
   getStock(symbol: string) {
-    return firebaseStore.getStock(symbol);
+    return request<{ stock: StockInfo; meta: MarketMeta }>(
+      `/api/stocks/${encodeURIComponent(symbol)}`
+    );
   },
 
   tickMarket(volatility?: 'Low' | 'Normal' | 'High') {
-    return firebaseStore.tickMarket(volatility);
-  },
-
-  adminSeedStocks() {
-    return firebaseStore.adminSeedStocks();
+    return request<{ stocks: StockInfo[]; meta: MarketMeta }>('/api/market/tick', {
+      method: 'POST',
+      body: JSON.stringify(volatility ? { volatility } : {}),
+    });
   },
 
   getPortfolio() {
-    return firebaseStore.getPortfolio();
+    return request<{
+      wallet: WalletRecord;
+      holdings: EnrichedHolding[];
+      summary: PortfolioSummary;
+      marketMeta: MarketMeta;
+    }>('/api/portfolio');
   },
 
   resetWallet() {
-    return firebaseStore.resetWallet();
-  },
-
-  depositFunds(payload: { amount: number; note?: string; idempotencyKey: string }) {
-    return firebaseStore.depositFunds(payload);
-  },
-
-  withdrawFunds(payload: { amount: number; note?: string; idempotencyKey: string }) {
-    return firebaseStore.withdrawFunds(payload);
+    return request<{
+      wallet: WalletRecord;
+      holdings: EnrichedHolding[];
+      summary: PortfolioSummary;
+    }>('/api/portfolio/reset', { method: 'POST' });
   },
 
   buyStock(payload: { symbol: string; quantity: number; idempotencyKey: string }) {
-    return firebaseStore.buyStock(payload);
+    return request<{
+      transaction: TransactionRecord;
+      wallet: WalletRecord;
+      duplicate?: boolean;
+      portfolio: {
+        wallet: WalletRecord;
+        holdings: EnrichedHolding[];
+        summary: PortfolioSummary;
+      };
+    }>('/api/trade/buy', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 
   sellStock(payload: { symbol: string; quantity: number; idempotencyKey: string }) {
-    return firebaseStore.sellStock(payload);
+    return request<{
+      transaction: TransactionRecord;
+      wallet: WalletRecord;
+      duplicate?: boolean;
+      portfolio: {
+        wallet: WalletRecord;
+        holdings: EnrichedHolding[];
+        summary: PortfolioSummary;
+      };
+    }>('/api/trade/sell', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 
   getTransactions(type?: string, symbol?: string) {
-    return firebaseStore.getTransactions(type, symbol);
+    const params = new URLSearchParams();
+    if (type && type !== 'ALL') params.set('type', type);
+    if (symbol) params.set('symbol', symbol);
+    const qs = params.toString();
+    return request<{ transactions: TransactionRecord[] }>(
+      `/api/transactions${qs ? `?${qs}` : ''}`
+    );
   },
 
   getWatchlist() {
-    return firebaseStore.getWatchlist();
+    return request<{ items: Array<WatchlistItem & { stock: StockInfo }> }>('/api/watchlist');
   },
 
   addWatchlist(symbol: string) {
-    return firebaseStore.addWatchlist(symbol);
+    return request<{ items: Array<WatchlistItem & { stock: StockInfo }> }>('/api/watchlist', {
+      method: 'POST',
+      body: JSON.stringify({ symbol }),
+    });
   },
 
   removeWatchlist(symbol: string) {
-    return firebaseStore.removeWatchlist(symbol);
+    return request<{ items: Array<WatchlistItem & { stock: StockInfo }> }>(
+      `/api/watchlist/${encodeURIComponent(symbol)}`,
+      { method: 'DELETE' }
+    );
   },
 
   updateProfile(patch: {
@@ -96,36 +203,57 @@ export const api = {
     emailAlerts?: boolean;
     priceAlerts?: boolean;
   }) {
-    return firebaseStore.updateProfile(patch);
+    return request<{ user: UserProfile }>('/api/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
   },
 
   changePassword(payload: { currentPassword: string; newPassword: string }) {
-    return firebaseStore.changePassword(payload);
+    return request<{ ok: boolean }>('/api/profile/password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 
   submitFeedback(payload: {
     name: string;
     email: string;
     subject: string;
-    category: 'Support' | 'Bug Report' | 'Feature Request' | 'Academic Inquiry';
+    category: FeedbackTicket['category'];
     message: string;
   }) {
-    return firebaseStore.submitFeedback(payload);
+    return request<{ ticket: FeedbackTicket }>('/api/contact', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   },
 
   getMyTickets() {
-    return firebaseStore.getMyTickets();
+    return request<{ tickets: FeedbackTicket[] }>('/api/contact/mine');
   },
 
   getAdminOverview() {
-    return firebaseStore.getAdminOverview();
+    return request<AdminOverview>('/api/admin/overview');
   },
 
   adminSetPrice(symbol: string, price: number) {
-    return firebaseStore.adminSetPrice(symbol, price);
+    return request<{ stock: StockInfo }>(
+      `/api/admin/stocks/${encodeURIComponent(symbol)}/price`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ price }),
+      }
+    );
   },
 
-  adminUpdateTicket(id: string, status: 'Open' | 'In Review' | 'Resolved') {
-    return firebaseStore.adminUpdateTicket(id, status);
+  adminUpdateTicket(id: string, status: FeedbackTicket['status']) {
+    return request<{ ticket: FeedbackTicket }>(
+      `/api/admin/tickets/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }
+    );
   },
 };

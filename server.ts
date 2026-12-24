@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import { z } from 'zod';
+import { createServer as createViteServer } from 'vite';
 import { HttpError, store } from './server/store.ts';
 import type { UserProfile } from './src/lib/types.ts';
 
@@ -13,8 +14,7 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const isProduction = process.env.NODE_ENV === 'production';
-const rawPort = Number(process.env.PORT);
-const PORT = Number.isInteger(rawPort) && rawPort > 0 && rawPort <= 65535 ? rawPort : 3000;
+const PORT = Number(process.env.PORT ?? 3000);
 const COOKIE_NAME = 'stocker_session';
 
 interface AuthenticatedRequest extends Request {
@@ -82,34 +82,28 @@ function verifySameOriginOrHeader(req: Request): boolean {
 }
 
 function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
-  void (async () => {
-    const { token, fromCookie } = extractAuth(req);
-    const user = await store.getUserByToken(token);
-    if (!user || !token) {
-      res.status(401).json({ error: 'Authentication required. Please sign in to continue.' });
-      return;
-    }
-    if (
-      fromCookie &&
-      ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) &&
-      !verifySameOriginOrHeader(req)
-    ) {
-      res.status(403).json({ error: 'Cross-site request blocked.' });
-      return;
-    }
-    req.user = user;
-    req.authToken = token;
-    req.usedCookieAuth = fromCookie;
-    next();
-  })().catch(next);
+  const { token, fromCookie } = extractAuth(req);
+  const user = store.getUserByToken(token);
+  if (!user || !token) {
+    res.status(401).json({ error: 'Authentication required. Please sign in to continue.' });
+    return;
+  }
+  if (
+    fromCookie &&
+    ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) &&
+    !verifySameOriginOrHeader(req)
+  ) {
+    res.status(403).json({ error: 'Cross-site request blocked.' });
+    return;
+  }
+  req.user = user;
+  req.authToken = token;
+  req.usedCookieAuth = fromCookie;
+  next();
 }
 
 function requireAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
-  requireAuth(req, res, (err?: unknown) => {
-    if (err) {
-      next(err);
-      return;
-    }
+  requireAuth(req, res, () => {
     if (req.user?.role !== 'ADMIN') {
       res.status(403).json({ error: 'Administrator privileges required.' });
       return;
@@ -144,12 +138,6 @@ const loginSchema = z.object({
 const tradeSchema = z.object({
   symbol: z.string().trim().min(1).max(16),
   quantity: z.number().int().positive().max(100000),
-  idempotencyKey: z.string().trim().min(8).max(120),
-});
-
-const walletTransferSchema = z.object({
-  amount: z.number().positive().max(1000000),
-  note: z.string().trim().max(80).optional(),
   idempotencyKey: z.string().trim().min(8).max(120),
 });
 
@@ -198,64 +186,35 @@ async function startServer(): Promise<void> {
     next();
   });
 
-  // Public liveness health check (used by AWS Elastic Beanstalk load balancer target group)
+  // Public health check (used by AWS Elastic Beanstalk target group health checks)
   app.get('/api/health', (_req, res) => {
     res.json({
       status: 'ok',
       service: 'stocker-api',
-      backend: store.backendName,
-      uptimeSeconds: Math.floor(process.uptime()),
       timestamp: new Date().toISOString(),
     });
   });
 
-  // Readiness check verifying active datastore connectivity without exposing secrets
-  app.get('/api/health/ready', async (_req, res) => {
-    try {
-      await store.checkHealth();
-      res.json({
-        status: 'ready',
-        service: 'stocker-api',
-        backend: store.backendName,
-        timestamp: new Date().toISOString(),
-      });
-    } catch (err) {
-      console.error('[STOCKER Readiness Check Failed]', err instanceof Error ? err.message : err);
-      res.status(503).json({
-        status: 'unavailable',
-        service: 'stocker-api',
-        backend: store.backendName,
-        timestamp: new Date().toISOString(),
-      });
-    }
-  });
-
   // Auth status & session
-  app.get(
-    '/api/auth/me',
-    asyncHandler(async (req, res) => {
-      const { token } = extractAuth(req);
-      const [user, adminSetupAvailable] = await Promise.all([
-        store.getUserByToken(token),
-        store.isAdminSetupAvailable(),
-      ]);
-      if (!user) {
-        res.json({
-          user: null,
-          wallet: null,
-          adminSetupAvailable,
-        });
-        return;
-      }
-      const { wallet, summary } = await store.getPortfolio(user.id);
+  app.get('/api/auth/me', (req, res) => {
+    const { token } = extractAuth(req);
+    const user = store.getUserByToken(token);
+    if (!user) {
       res.json({
-        user,
-        wallet,
-        summary,
-        adminSetupAvailable,
+        user: null,
+        wallet: null,
+        adminSetupAvailable: store.isAdminSetupAvailable(),
       });
-    })
-  );
+      return;
+    }
+    const { wallet, summary } = store.getPortfolio(user.id);
+    res.json({
+      user,
+      wallet,
+      summary,
+      adminSetupAvailable: store.isAdminSetupAvailable(),
+    });
+  });
 
   app.post(
     '/api/auth/register',
@@ -311,29 +270,22 @@ async function startServer(): Promise<void> {
   );
 
   // Market data endpoints (public for exploration on Home / Stock Market / Stock Details)
-  app.get(
-    '/api/stocks',
-    asyncHandler(async (req, res) => {
-      const query = typeof req.query.q === 'string' ? req.query.q : undefined;
-      const sector = typeof req.query.sector === 'string' ? req.query.sector : undefined;
-      const [{ stocks, meta }, sectors] = await Promise.all([
-        store.getStocks(query, sector),
-        store.getSectors(),
-      ]);
-      res.json({ stocks, sectors, meta });
-    })
-  );
+  app.get('/api/stocks', (req, res) => {
+    const query = typeof req.query.q === 'string' ? req.query.q : undefined;
+    const sector = typeof req.query.sector === 'string' ? req.query.sector : undefined;
+    const { stocks, meta } = store.getStocks(query, sector);
+    res.json({ stocks, sectors: store.getSectors(), meta });
+  });
 
-  app.get(
-    '/api/stocks/:symbol',
-    asyncHandler(async (req, res) => {
-      const [stock, { meta }] = await Promise.all([
-        store.getStockBySymbol(req.params.symbol),
-        store.getStocks(),
-      ]);
+  app.get('/api/stocks/:symbol', (req, res, next) => {
+    try {
+      const stock = store.getStockBySymbol(req.params.symbol);
+      const { meta } = store.getStocks();
       res.json({ stock, meta });
-    })
-  );
+    } catch (err) {
+      next(err);
+    }
+  });
 
   // Public or authenticated tick refresh for educational demo
   app.post(
@@ -353,10 +305,8 @@ async function startServer(): Promise<void> {
     '/api/portfolio',
     requireAuth,
     asyncHandler(async (req, res) => {
-      const [data, { meta }] = await Promise.all([
-        store.getPortfolio(req.user!.id),
-        store.getStocks(),
-      ]);
+      const data = store.getPortfolio(req.user!.id);
+      const { meta } = store.getStocks();
       res.json({ ...data, marketMeta: meta });
     })
   );
@@ -366,57 +316,8 @@ async function startServer(): Promise<void> {
     requireAuth,
     asyncHandler(async (req, res) => {
       await store.resetWallet(req.user!.id);
-      const portfolio = await store.getPortfolio(req.user!.id);
+      const portfolio = store.getPortfolio(req.user!.id);
       res.json(portfolio);
-    })
-  );
-
-  // Virtual Wallet Deposit & Withdraw (server-validated, idempotent, atomic)
-  app.post(
-    '/api/wallet/deposit',
-    requireAuth,
-    asyncHandler(async (req, res) => {
-      const parsed = walletTransferSchema.safeParse({
-        amount: Number(req.body?.amount),
-        note: typeof req.body?.note === 'string' ? req.body.note : undefined,
-        idempotencyKey: req.body?.idempotencyKey || crypto.randomUUID(),
-      });
-      if (!parsed.success) {
-        res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid deposit request.' });
-        return;
-      }
-      const result = await store.executeDeposit({
-        userId: req.user!.id,
-        amount: parsed.data.amount,
-        note: parsed.data.note,
-        idempotencyKey: parsed.data.idempotencyKey,
-      });
-      const portfolio = await store.getPortfolio(req.user!.id);
-      res.status(result.duplicate ? 200 : 201).json({ ...result, portfolio });
-    })
-  );
-
-  app.post(
-    '/api/wallet/withdraw',
-    requireAuth,
-    asyncHandler(async (req, res) => {
-      const parsed = walletTransferSchema.safeParse({
-        amount: Number(req.body?.amount),
-        note: typeof req.body?.note === 'string' ? req.body.note : undefined,
-        idempotencyKey: req.body?.idempotencyKey || crypto.randomUUID(),
-      });
-      if (!parsed.success) {
-        res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid withdrawal request.' });
-        return;
-      }
-      const result = await store.executeWithdraw({
-        userId: req.user!.id,
-        amount: parsed.data.amount,
-        note: parsed.data.note,
-        idempotencyKey: parsed.data.idempotencyKey,
-      });
-      const portfolio = await store.getPortfolio(req.user!.id);
-      res.status(result.duplicate ? 200 : 201).json({ ...result, portfolio });
     })
   );
 
@@ -440,7 +341,7 @@ async function startServer(): Promise<void> {
         quantity: parsed.data.quantity,
         idempotencyKey: parsed.data.idempotencyKey,
       });
-      const portfolio = await store.getPortfolio(req.user!.id);
+      const portfolio = store.getPortfolio(req.user!.id);
       res.status(result.duplicate ? 200 : 201).json({ ...result, portfolio });
     })
   );
@@ -464,7 +365,7 @@ async function startServer(): Promise<void> {
         quantity: parsed.data.quantity,
         idempotencyKey: parsed.data.idempotencyKey,
       });
-      const portfolio = await store.getPortfolio(req.user!.id);
+      const portfolio = store.getPortfolio(req.user!.id);
       res.status(result.duplicate ? 200 : 201).json({ ...result, portfolio });
     })
   );
@@ -476,8 +377,7 @@ async function startServer(): Promise<void> {
     asyncHandler(async (req, res) => {
       const type = typeof req.query.type === 'string' ? req.query.type : undefined;
       const symbol = typeof req.query.symbol === 'string' ? req.query.symbol : undefined;
-      const transactions = await store.getTransactions(req.user!.id, type, symbol);
-      res.json({ transactions });
+      res.json({ transactions: store.getTransactions(req.user!.id, type, symbol) });
     })
   );
 
@@ -486,8 +386,7 @@ async function startServer(): Promise<void> {
     '/api/watchlist',
     requireAuth,
     asyncHandler(async (req, res) => {
-      const items = await store.getWatchlist(req.user!.id);
-      res.json({ items });
+      res.json({ items: store.getWatchlist(req.user!.id) });
     })
   );
 
@@ -501,8 +400,7 @@ async function startServer(): Promise<void> {
         return;
       }
       await store.addToWatchlist(req.user!.id, symbol);
-      const items = await store.getWatchlist(req.user!.id);
-      res.status(201).json({ items });
+      res.status(201).json({ items: store.getWatchlist(req.user!.id) });
     })
   );
 
@@ -511,8 +409,7 @@ async function startServer(): Promise<void> {
     requireAuth,
     asyncHandler(async (req, res) => {
       await store.removeFromWatchlist(req.user!.id, req.params.symbol);
-      const items = await store.getWatchlist(req.user!.id);
-      res.json({ items });
+      res.json({ items: store.getWatchlist(req.user!.id) });
     })
   );
 
@@ -559,7 +456,7 @@ async function startServer(): Promise<void> {
         return;
       }
       const { token } = extractAuth(req);
-      const user = await store.getUserByToken(token);
+      const user = store.getUserByToken(token);
       const ticket = await store.submitFeedback({
         userId: user?.id ?? null,
         ...parsed.data,
@@ -572,8 +469,7 @@ async function startServer(): Promise<void> {
     '/api/contact/mine',
     requireAuth,
     asyncHandler(async (req, res) => {
-      const tickets = await store.getUserTickets(req.user!.id);
-      res.json({ tickets });
+      res.json({ tickets: store.getUserTickets(req.user!.id) });
     })
   );
 
@@ -582,8 +478,7 @@ async function startServer(): Promise<void> {
     '/api/admin/overview',
     requireAdmin,
     asyncHandler(async (_req, res) => {
-      const overview = await store.getAdminOverview();
-      res.json(overview);
+      res.json(store.getAdminOverview());
     })
   );
 
@@ -625,31 +520,16 @@ async function startServer(): Promise<void> {
     res.status(500).json({ error: 'An unexpected server error occurred. Please try again.' });
   });
 
-  // Frontend middleware / static serving (same origin as /api/*)
+  // Frontend middleware / static serving
   if (!isProduction) {
-    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = fs.existsSync(path.resolve(__dirname, 'dist', 'index.html'))
-      ? path.resolve(__dirname, 'dist')
-      : path.resolve(__dirname, '..', 'dist');
-    const assetsDir = path.join(distDir, 'assets');
-    if (fs.existsSync(assetsDir)) {
-      app.use(
-        '/assets',
-        express.static(assetsDir, { maxAge: '1y', immutable: true })
-      );
-    }
-    app.use(
-      express.static(distDir, {
-        index: false,
-        maxAge: '1h',
-      })
-    );
+    const distDir = path.resolve(__dirname, 'dist');
+    app.use(express.static(distDir));
     app.get('*', (req, res) => {
       if (req.path.startsWith('/api/')) {
         res.status(404).json({ error: 'API route not found.' });
@@ -657,7 +537,6 @@ async function startServer(): Promise<void> {
       }
       const indexHtml = path.join(distDir, 'index.html');
       if (fs.existsSync(indexHtml)) {
-        res.setHeader('Cache-Control', 'no-store');
         res.sendFile(indexHtml);
       } else {
         res.status(404).send('Build output not found. Run npm run build first.');
@@ -665,27 +544,9 @@ async function startServer(): Promise<void> {
     });
   }
 
-  const server = app.listen(PORT, '0.0.0.0', () => {
-    const regionInfo =
-      store.backendName === 'dynamodb'
-        ? ` region=${(process.env.AWS_REGION ?? '').trim() || 'ap-south-1'} tablePrefix=${(process.env.DYNAMODB_TABLE_PREFIX ?? '').trim() || 'stocker_'}`
-        : '';
-    console.log(
-      `STOCKER server listening on http://localhost:${PORT} (env=${isProduction ? 'production' : 'development'} backend=${store.backendName}${regionInfo})`
-    );
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`STOCKER server listening on http://localhost:${PORT}`);
   });
-
-  // Graceful shutdown for Elastic Beanstalk rolling updates
-  const shutdown = (signal: string) => {
-    console.log(`Received ${signal}. Closing STOCKER HTTP server...`);
-    server.close(() => {
-      console.log('STOCKER HTTP server closed cleanly.');
-      process.exit(0);
-    });
-    setTimeout(() => process.exit(1), 10000).unref();
-  };
-  process.on('SIGTERM', () => shutdown('SIGTERM'));
-  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 startServer().catch((err) => {

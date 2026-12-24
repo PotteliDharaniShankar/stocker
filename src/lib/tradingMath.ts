@@ -93,56 +93,6 @@ export function validateSellOrder(
   return { valid: true, totalAmount };
 }
 
-export const MIN_FUND_TRANSFER = 100;
-export const MAX_DEPOSIT_AMOUNT = 1000000;
-
-export function validateDepositAmount(amount: number): OrderValidationResult {
-  if (!Number.isFinite(amount) || amount <= 0) {
-    return { valid: false, error: 'Enter a valid deposit amount.', totalAmount: 0 };
-  }
-  const rounded = roundCurrency(amount);
-  if (rounded < MIN_FUND_TRANSFER) {
-    return {
-      valid: false,
-      error: `Minimum deposit is ${formatINR(MIN_FUND_TRANSFER)}.`,
-      totalAmount: 0,
-    };
-  }
-  if (rounded > MAX_DEPOSIT_AMOUNT) {
-    return {
-      valid: false,
-      error: `Maximum single deposit is ${formatINR(MAX_DEPOSIT_AMOUNT)}.`,
-      totalAmount: 0,
-    };
-  }
-  return { valid: true, totalAmount: rounded };
-}
-
-export function validateWithdrawAmount(
-  availableBalance: number,
-  amount: number
-): OrderValidationResult {
-  if (!Number.isFinite(amount) || amount <= 0) {
-    return { valid: false, error: 'Enter a valid withdrawal amount.', totalAmount: 0 };
-  }
-  const rounded = roundCurrency(amount);
-  if (rounded < MIN_FUND_TRANSFER) {
-    return {
-      valid: false,
-      error: `Minimum withdrawal is ${formatINR(MIN_FUND_TRANSFER)}.`,
-      totalAmount: 0,
-    };
-  }
-  if (rounded > roundCurrency(availableBalance)) {
-    return {
-      valid: false,
-      error: `Insufficient wallet balance. Available to withdraw: ${formatINR(availableBalance)}.`,
-      totalAmount: rounded,
-    };
-  }
-  return { valid: true, totalAmount: rounded };
-}
-
 export function calculateWeightedAverageCost(
   existingQuantity: number,
   existingAveragePrice: number,

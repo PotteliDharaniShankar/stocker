@@ -170,7 +170,6 @@ interface WorkspaceLayoutProps {
   walletBalance: number | null;
   marketMeta: MarketMeta | null;
   onNavigate: (page: AppPage, symbol?: string) => void;
-  onOpenFunds: (mode: 'DEPOSIT' | 'WITHDRAW') => void;
   onLogout: () => void;
   children: ReactNode;
 }
@@ -214,7 +213,6 @@ export function WorkspaceLayout({
   walletBalance,
   marketMeta,
   onNavigate,
-  onOpenFunds,
   onLogout,
   children,
 }: WorkspaceLayoutProps) {
@@ -341,7 +339,7 @@ export function WorkspaceLayout({
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-4 shrink-0">
             {walletBalance !== null && (
               <div className="hidden text-right sm:block">
                 <p className="text-[11px] text-slate-400">Available Cash</p>
@@ -350,13 +348,6 @@ export function WorkspaceLayout({
                 </p>
               </div>
             )}
-            <button
-              type="button"
-              onClick={() => onOpenFunds('DEPOSIT')}
-              className="rounded-lg border border-slate-700 bg-[#0F1A33] px-3 py-2 text-xs font-medium text-slate-200 whitespace-nowrap shrink-0 transition-colors hover:bg-slate-800 hover:text-white sm:text-sm"
-            >
-              Funds
-            </button>
             <button
               type="button"
               onClick={() => onNavigate('buy')}

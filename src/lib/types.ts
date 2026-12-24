@@ -70,7 +70,7 @@ export interface EnrichedHolding extends HoldingRecord {
   allocationPercent: number;
 }
 
-export type TransactionType = 'BUY' | 'SELL' | 'DEPOSIT' | 'WITHDRAW' | 'RESET';
+export type TransactionType = 'BUY' | 'SELL' | 'RESET';
 
 export interface TransactionRecord {
   id: string;

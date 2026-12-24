@@ -7,8 +7,7 @@ import type {
   UserProfile,
   WalletRecord,
 } from '../lib/types';
-import { api, ApiError } from '../lib/api';
-import { BOOTSTRAP_ADMIN_EMAIL } from '../lib/firebase';
+import { api, ApiError, setAuthToken } from '../lib/api';
 import { formatINR, formatSignedINR } from '../lib/tradingMath';
 
 interface AdminPageProps {
@@ -76,29 +75,12 @@ export function AdminPage({
         email: claimEmail.trim(),
         password: claimPassword,
       });
+      setAuthToken(res.token);
       onAdminAuthenticated(res);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Admin setup failed.');
     } finally {
       setClaiming(false);
-    }
-  };
-
-  const [seeding, setSeeding] = useState(false);
-
-  const handleSeedStocks = async () => {
-    setNotice(null);
-    setError(null);
-    setSeeding(true);
-    try {
-      await api.adminSeedStocks();
-      await onMarketUpdated();
-      await loadOverview();
-      setNotice('Seeded all 15 NSE sample stocks into Cloud Firestore.');
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to initialize stock feed.');
-    } finally {
-      setSeeding(false);
     }
   };
 
@@ -234,9 +216,8 @@ export function AdminPage({
             Administrator Access Required
           </h1>
           <p className="mt-2 text-sm text-slate-400">
-            This dashboard is restricted to verified STOCKER administrators. Sign in with your
-            verified admin account (<span className="font-mono text-slate-200">{BOOTSTRAP_ADMIN_EMAIL}</span>)
-            using Google Sign-In or a verified Email/Password login.
+            This dashboard is restricted to authorized STOCKER administrators. Please sign in with
+            an admin account to inspect user accounts, market controls, or support tickets.
           </p>
         </div>
       </div>
@@ -386,14 +367,6 @@ export function AdminPage({
                 className="electric-gradient rounded-lg px-4 py-2 text-sm font-semibold text-white"
               >
                 Advance Tick
-              </button>
-              <button
-                type="button"
-                onClick={handleSeedStocks}
-                disabled={seeding}
-                className="rounded-lg border border-slate-700 bg-[#0F1A33] px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-60"
-              >
-                {seeding ? 'Seeding...' : 'Initialize Stock Feed'}
               </button>
             </div>
             {overview && (

@@ -9,9 +9,7 @@ import {
   formatINR,
   safeCsvCell,
   validateBuyOrder,
-  validateDepositAmount,
   validateSellOrder,
-  validateWithdrawAmount,
 } from './tradingMath';
 
 test('INITIAL_VIRTUAL_BALANCE is ₹1,00,000', () => {
@@ -89,20 +87,4 @@ test('calculatePortfolioSummaryValues reconciles wallet, holdings, and returns',
 test('safeCsvCell neutralizes spreadsheet formula injection', () => {
   assert.equal(safeCsvCell('=CMD()'), `"'=CMD()"`);
   assert.equal(safeCsvCell('TCS'), `"TCS"`);
-});
-
-test('validateDepositAmount enforces min ₹100 and max ₹10,00,000', () => {
-  assert.equal(validateDepositAmount(5000).valid, true);
-  assert.equal(validateDepositAmount(5000).totalAmount, 5000);
-  assert.equal(validateDepositAmount(50).valid, false);
-  assert.equal(validateDepositAmount(-1000).valid, false);
-  assert.equal(validateDepositAmount(2000000).valid, false);
-});
-
-test('validateWithdrawAmount blocks withdrawals exceeding balance or below ₹100', () => {
-  assert.equal(validateWithdrawAmount(100000, 25000).valid, true);
-  assert.equal(validateWithdrawAmount(100000, 25000).totalAmount, 25000);
-  assert.equal(validateWithdrawAmount(10000, 15000).valid, false);
-  assert.equal(validateWithdrawAmount(10000, 50).valid, false);
-  assert.equal(validateWithdrawAmount(10000, 0).valid, false);
 });

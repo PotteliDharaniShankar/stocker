@@ -11,10 +11,7 @@ import type {
   WatchlistItem,
 } from './lib/types';
 import { api, setAuthToken } from './lib/api';
-import { testConnection } from './lib/firebase';
-import { subscribeAuthState } from './lib/firebaseStore';
 import { PublicLayout, WorkspaceLayout } from './components/Layout';
-import { WalletFundsModal } from './components/WalletFundsModal';
 import { HomePage } from './pages/HomePage';
 import { LoginPage, RegisterPage } from './pages/AuthPages';
 import { DashboardPage } from './pages/DashboardPage';
@@ -99,14 +96,7 @@ export default function App() {
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [adminSetupAvailable, setAdminSetupAvailable] = useState(false);
   const [refreshingTick, setRefreshingTick] = useState(false);
-  const [fundsModalOpen, setFundsModalOpen] = useState(false);
-  const [fundsModalMode, setFundsModalMode] = useState<'DEPOSIT' | 'WITHDRAW'>('DEPOSIT');
   const [toast, setToast] = useState<string | null>(null);
-
-  const openFundsModal = useCallback((mode: 'DEPOSIT' | 'WITHDRAW') => {
-    setFundsModalMode(mode);
-    setFundsModalOpen(true);
-  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -158,41 +148,23 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    testConnection().catch(() => {});
-    loadMarket().catch(() => {});
-
-    const unsubscribe = subscribeAuthState(async (fbUser) => {
-      if (!active) return;
+    (async () => {
       try {
-        if (fbUser) {
-          const me = await api.authMe();
-          if (!active) return;
-          setAdminSetupAvailable(me.adminSetupAvailable);
-          if (me.user) {
-            setUser(me.user);
-            setWallet(me.wallet);
-            if (me.summary) setSummary(me.summary);
-            await loadUserWorkspace();
-          }
-        } else {
-          setAdminSetupAvailable(false);
-          setUser(null);
-          setWallet(null);
-          setSummary(null);
-          setHoldings([]);
-          setWatchlist([]);
-          setTransactions([]);
+        const [, me] = await Promise.all([loadMarket(), api.authMe()]);
+        if (!active) return;
+        setAdminSetupAvailable(me.adminSetupAvailable);
+        if (me.user) {
+          setUser(me.user);
+          setWallet(me.wallet);
+          if (me.summary) setSummary(me.summary);
+          await loadUserWorkspace();
         }
-      } catch (err) {
-        console.error('Failed to synchronize Firebase workspace:', err);
       } finally {
         if (active) setBootLoading(false);
       }
-    });
-
+    })();
     return () => {
       active = false;
-      unsubscribe();
     };
   }, [loadMarket, loadUserWorkspace]);
 
@@ -250,8 +222,6 @@ export default function App() {
         await loadUserWorkspace();
       }
       showToast('Simulated market prices updated.');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Unable to refresh market prices.');
     } finally {
       setRefreshingTick(false);
     }
@@ -262,18 +232,14 @@ export default function App() {
       navigate('login');
       return;
     }
-    try {
-      if (watchlistSymbols.has(symbol)) {
-        const res = await api.removeWatchlist(symbol);
-        setWatchlist(res.items);
-        showToast(`Removed ${symbol} from watchlist.`);
-      } else {
-        const res = await api.addWatchlist(symbol);
-        setWatchlist(res.items);
-        showToast(`Added ${symbol} to watchlist.`);
-      }
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Unable to update watchlist.');
+    if (watchlistSymbols.has(symbol)) {
+      const res = await api.removeWatchlist(symbol);
+      setWatchlist(res.items);
+      showToast(`Removed ${symbol} from watchlist.`);
+    } else {
+      const res = await api.addWatchlist(symbol);
+      setWatchlist(res.items);
+      showToast(`Added ${symbol} to watchlist.`);
     }
   };
 
@@ -314,7 +280,6 @@ export default function App() {
             marketMeta={marketMeta}
             refreshing={refreshingTick}
             onRefreshTick={handleRefreshTick}
-            onOpenFunds={openFundsModal}
             onNavigate={navigate}
           />
         );
@@ -420,7 +385,6 @@ export default function App() {
           walletBalance={wallet?.balance ?? null}
           marketMeta={marketMeta}
           onNavigate={navigate}
-          onOpenFunds={openFundsModal}
           onLogout={handleLogout}
         >
           {renderPage()}
@@ -429,19 +393,6 @@ export default function App() {
         <PublicLayout currentPage={currentPage} user={user} onNavigate={navigate}>
           {renderPage()}
         </PublicLayout>
-      )}
-
-      {user && (
-        <WalletFundsModal
-          open={fundsModalOpen}
-          initialMode={fundsModalMode}
-          walletBalance={wallet?.balance ?? 0}
-          onClose={() => setFundsModalOpen(false)}
-          onComplete={async (msg) => {
-            await loadUserWorkspace();
-            showToast(msg);
-          }}
-        />
       )}
 
       {toast && (

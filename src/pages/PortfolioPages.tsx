@@ -291,7 +291,7 @@ interface TransactionsPageProps {
 }
 
 export function TransactionsPage({ transactions, onNavigate }: TransactionsPageProps) {
-  const [typeFilter, setTypeFilter] = useState<'ALL' | 'BUY' | 'SELL' | 'DEPOSIT' | 'WITHDRAW' | 'RESET'>('ALL');
+  const [typeFilter, setTypeFilter] = useState<'ALL' | 'BUY' | 'SELL' | 'RESET'>('ALL');
   const [search, setSearch] = useState('');
 
   const filtered = useMemo(() => {
@@ -358,8 +358,8 @@ export function TransactionsPage({ transactions, onNavigate }: TransactionsPageP
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap items-center gap-1 rounded-lg bg-[#080E1E] p-1">
-              {(['ALL', 'BUY', 'SELL', 'DEPOSIT', 'WITHDRAW', 'RESET'] as const).map((t) => (
+            <div className="flex items-center gap-1 rounded-lg bg-[#080E1E] p-1">
+              {(['ALL', 'BUY', 'SELL', 'RESET'] as const).map((t) => (
                 <button
                   key={t}
                   type="button"
@@ -439,10 +439,6 @@ export function TransactionsPage({ transactions, onNavigate }: TransactionsPageP
                         ? 'text-blue-400'
                         : tx.type === 'SELL'
                         ? 'text-amber-400'
-                        : tx.type === 'DEPOSIT'
-                        ? 'text-emerald-400'
-                        : tx.type === 'WITHDRAW'
-                        ? 'text-rose-400'
                         : 'text-slate-400'
                     }`}
                   >

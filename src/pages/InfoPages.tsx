@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import type { FeedbackTicket, UserProfile } from '../lib/types';
 import { api, ApiError } from '../lib/api';
-import { getAuthProviders } from '../lib/firebaseStore';
 
 const ABOUT_STUDIO_IMG = '/src/assets/images/stocker_about_studio_1797849263567.jpg';
 
@@ -201,61 +200,52 @@ export function ProfilePage({ user, onUserUpdated, onWalletReset }: ProfilePageP
       <div className="space-y-6 lg:col-span-5">
         <div className="surface-panel rounded-xl p-6">
           <h2 className="text-base font-semibold text-white">Change Password</h2>
-          {getAuthProviders().includes('password') ? (
-            <>
-              {pwMsg && (
-                <div
-                  className={`mt-3 rounded-lg p-3 text-xs ${
-                    pwMsg.type === 'ok'
-                      ? 'border border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
-                      : 'border border-red-500/40 bg-red-500/10 text-red-300'
-                  }`}
-                >
-                  {pwMsg.text}
-                </div>
-              )}
-              <form onSubmit={handleChangePassword} className="mt-4 space-y-3">
-                <div>
-                  <label htmlFor="curr-pw" className="block text-xs font-medium text-slate-300">
-                    Current Password
-                  </label>
-                  <input
-                    id="curr-pw"
-                    type="password"
-                    required
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-[#080E1E] px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="new-pw" className="block text-xs font-medium text-slate-300">
-                    New Password
-                  </label>
-                  <input
-                    id="new-pw"
-                    type="password"
-                    required
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-[#080E1E] px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={changingPw}
-                  className="w-full rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50"
-                >
-                  {changingPw ? 'Updating...' : 'Update Password'}
-                </button>
-              </form>
-            </>
-          ) : (
-            <p className="mt-2 text-xs leading-relaxed text-slate-400">
-              You are signed in with Google Sign-In. To change your password, manage your security
-              settings directly in your Google Account.
-            </p>
+          {pwMsg && (
+            <div
+              className={`mt-3 rounded-lg p-3 text-xs ${
+                pwMsg.type === 'ok'
+                  ? 'border border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
+                  : 'border border-red-500/40 bg-red-500/10 text-red-300'
+              }`}
+            >
+              {pwMsg.text}
+            </div>
           )}
+          <form onSubmit={handleChangePassword} className="mt-4 space-y-3">
+            <div>
+              <label htmlFor="curr-pw" className="block text-xs font-medium text-slate-300">
+                Current Password
+              </label>
+              <input
+                id="curr-pw"
+                type="password"
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-700 bg-[#080E1E] px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="new-pw" className="block text-xs font-medium text-slate-300">
+                New Password
+              </label>
+              <input
+                id="new-pw"
+                type="password"
+                required
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-700 bg-[#080E1E] px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={changingPw}
+              className="w-full rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+            >
+              {changingPw ? 'Updating...' : 'Update Password'}
+            </button>
+          </form>
         </div>
 
         <div className="surface-panel rounded-xl p-6">
