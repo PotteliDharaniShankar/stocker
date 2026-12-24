@@ -1,0 +1,212 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private user account profile and trading simulator preferences.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 120 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["USER", "ADMIN"] },
+        "riskProfile": { "type": "string", "enum": ["Conservative", "Balanced", "Growth"] },
+        "emailAlerts": { "type": "boolean" },
+        "priceAlerts": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "fullName", "role", "riskProfile", "emailAlerts", "priceAlerts", "createdAt", "updatedAt"]
+    },
+    "Wallet": {
+      "title": "Virtual Wallet",
+      "description": "Per-user virtual INR trading balance, baseline capital, realized P&L, and summary counters.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "balance": { "type": "number" },
+        "initialBalance": { "type": "number" },
+        "realizedPnL": { "type": "number" },
+        "holdingsCount": { "type": "integer" },
+        "ordersCount": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "balance", "initialBalance", "realizedPnL", "holdingsCount", "ordersCount", "updatedAt"]
+    },
+    "Stock": {
+      "title": "Stock Quote",
+      "description": "Simulated NSE/BSE equity quote, company fundamentals, and historical prices.",
+      "type": "object",
+      "properties": {
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 16, "pattern": "^[A-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "exchange": { "type": "string", "enum": ["NSE", "BSE"] },
+        "sector": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "currentPrice": { "type": "number" },
+        "previousClose": { "type": "number" },
+        "openPrice": { "type": "number" },
+        "dayHigh": { "type": "number" },
+        "dayLow": { "type": "number" },
+        "week52High": { "type": "number" },
+        "week52Low": { "type": "number" },
+        "marketCapCr": { "type": "number" },
+        "peRatio": { "type": "number" },
+        "dividendYield": { "type": "number" },
+        "volume": { "type": "integer" },
+        "description": { "type": "string", "maxLength": 1000 },
+        "headquarters": { "type": "string", "maxLength": 120 },
+        "foundedYear": { "type": "integer" },
+        "history": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "symbol", "companyName", "exchange", "sector", "currentPrice", "previousClose",
+        "openPrice", "dayHigh", "dayLow", "week52High", "week52Low", "marketCapCr",
+        "peRatio", "dividendYield", "volume", "description", "headquarters",
+        "foundedYear", "history", "updatedAt"
+      ]
+    },
+    "MarketConfig": {
+      "title": "Market Simulation Config",
+      "description": "Global volatility and tick counter metadata managed by admins.",
+      "type": "object",
+      "properties": {
+        "configKey": { "type": "string", "enum": ["market_meta"] },
+        "volatilityLevel": { "type": "string", "enum": ["Low", "Normal", "High"] },
+        "simulationTickCount": { "type": "integer" },
+        "lastRefreshedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["configKey", "volatilityLevel", "simulationTickCount", "lastRefreshedAt"]
+    },
+    "Holding": {
+      "title": "Portfolio Holding",
+      "description": "Current share position for a user and symbol.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 16, "pattern": "^[A-Z0-9_\\-]+$" },
+        "quantity": { "type": "integer" },
+        "averageBuyPrice": { "type": "number" },
+        "totalInvested": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "symbol", "quantity", "averageBuyPrice", "totalInvested", "updatedAt"]
+    },
+    "WatchlistItem": {
+      "title": "Watchlist Item",
+      "description": "Stock symbol followed by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 16, "pattern": "^[A-Z0-9_\\-]+$" },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "symbol", "addedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction Ledger Entry",
+      "description": "Immutable record of virtual buy, sell, deposit, withdrawal, or reset activity.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "idempotencyKey": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["BUY", "SELL", "DEPOSIT", "WITHDRAW", "RESET"] },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 16, "pattern": "^[A-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "quantity": { "type": "integer" },
+        "price": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "realizedPnL": { "type": "number" },
+        "balanceAfter": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "userId", "userEmail", "idempotencyKey", "type", "symbol",
+        "companyName", "quantity", "price", "totalAmount", "realizedPnL",
+        "balanceAfter", "createdAt"
+      ]
+    },
+    "IdempotencyRecord": {
+      "title": "Order Idempotency Key",
+      "description": "Write-once marker preventing duplicate trades or wallet transfers.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "idempotencyKey": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "txId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "idempotencyKey", "txId", "createdAt"]
+    },
+    "FeedbackTicket": {
+      "title": "Support Feedback Ticket",
+      "description": "User or guest inquiry reviewed in the Admin Dashboard.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 120 },
+        "subject": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["Support", "Bug Report", "Feature Request", "Academic Inquiry"] },
+        "message": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["Open", "In Review", "Resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "name", "email", "subject", "category", "message", "status", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "Admin Marker",
+      "description": "Server-managed marker granting administrator access.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Trusted administrator marker documents."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles and preferences."
+    },
+    "/wallets/{userId}": {
+      "schema": { "$ref": "#/entities/Wallet" },
+      "description": "User virtual INR wallet and summary counters."
+    },
+    "/stocks/{symbol}": {
+      "schema": { "$ref": "#/entities/Stock" },
+      "description": "Public simulated NSE/BSE stock catalog."
+    },
+    "/config/{configKey}": {
+      "schema": { "$ref": "#/entities/MarketConfig" },
+      "description": "Global market simulation metadata."
+    },
+    "/users/{userId}/holdings/{symbol}": {
+      "schema": { "$ref": "#/entities/Holding" },
+      "description": "User portfolio holdings subcollection."
+    },
+    "/users/{userId}/watchlist/{symbol}": {
+      "schema": { "$ref": "#/entities/WatchlistItem" },
+      "description": "User watchlist subcollection."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Immutable per-user ledger subcollection."
+    },
+    "/users/{userId}/idempotency/{idempotencyKey}": {
+      "schema": { "$ref": "#/entities/IdempotencyRecord" },
+      "description": "Write-once idempotency keys preventing duplicate orders."
+    },
+    "/tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/FeedbackTicket" },
+      "description": "Support and feedback tickets."
+    }
+  }
+}
